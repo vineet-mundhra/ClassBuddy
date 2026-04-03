@@ -56,10 +56,12 @@ export async function PATCH(request: Request, { params }: RouteParams) {
       )
   }
 
+  let notificationResults: { phone: string; ok: boolean; error?: string }[] | undefined
+
   if (isCancelled || isRescheduled) {
     const full = await getOccurrenceById(id)
     if (full) {
-      await sendOccurrenceChangeNotification(
+      notificationResults = await sendOccurrenceChangeNotification(
         isCancelled ? "cancelled" : "rescheduled",
         full.class.subject,
         occ.occurrenceDate,
@@ -68,7 +70,7 @@ export async function PATCH(request: Request, { params }: RouteParams) {
     }
   }
 
-  return NextResponse.json(occ)
+  return NextResponse.json({ ...occ, _notifications: notificationResults })
 }
 
 async function sendOccurrenceChangeNotification(
@@ -76,7 +78,7 @@ async function sendOccurrenceChangeNotification(
   subject: string,
   date: string,
   startTime: string,
-): Promise<void> {
+): Promise<{ phone: string; ok: boolean; error?: string }[]> {
   const msg =
     type === "cancelled"
       ? `Class cancelled: ${subject} on ${date} has been cancelled.`
@@ -88,7 +90,13 @@ async function sendOccurrenceChangeNotification(
     process.env.NANNY_PHONE,
   ].filter(Boolean) as string[]
 
-  await Promise.allSettled(phones.map((p) => sendWhatsApp(p, msg)))
+  const results = await Promise.allSettled(phones.map((p) => sendWhatsApp(p, msg)))
+
+  return results.map((r, i) => ({
+    phone: phones[i],
+    ok: r.status === "fulfilled",
+    error: r.status === "rejected" ? String(r.reason) : undefined,
+  }))
 }
 
 export async function DELETE(_req: Request, { params }: RouteParams) {
