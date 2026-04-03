@@ -42,6 +42,12 @@ function recipients(type: ReminderContext["type"]): string[] {
   }
 }
 
+function normalizeWhatsAppAddress(value: string): string {
+  const trimmed = value.trim()
+  const withoutPrefix = trimmed.replace(/^whatsapp:/i, "").trim()
+  return `whatsapp:${withoutPrefix}`
+}
+
 export async function sendWhatsApp(to: string, body: string): Promise<void> {
   const sid = process.env.TWILIO_ACCOUNT_SID
   const token = process.env.TWILIO_AUTH_TOKEN
@@ -51,8 +57,8 @@ export async function sendWhatsApp(to: string, body: string): Promise<void> {
 
   const url = `https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`
   const params = new URLSearchParams({
-    From: from,
-    To: `whatsapp:${to}`,
+    From: normalizeWhatsAppAddress(from),
+    To: normalizeWhatsAppAddress(to),
     Body: body,
   })
 

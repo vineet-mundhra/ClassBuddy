@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
-import { sendReminderNotification, sendWeeklySummary } from "./notification-service"
+import { sendReminderNotification, sendWeeklySummary, sendWhatsApp } from "./notification-service"
 
 // Mock fetch at the HTTP boundary — the Twilio API call
 const mockFetch = vi.fn()
@@ -187,6 +187,22 @@ describe("sendReminderNotification", () => {
       await expect(
         sendReminderNotification({ type: "prep", subject: "Test", startTime: "10:00", endTime: "11:00" })
       ).rejects.toThrow("Twilio env vars not configured")
+    })
+
+    it("normalizes 'From' to WhatsApp channel when env is missing prefix", async () => {
+      process.env.TWILIO_WHATSAPP_FROM = "+15005550006"
+
+      await sendReminderNotification({ type: "leave", subject: "Test", startTime: "10:00", endTime: "11:00" })
+
+      const body = new URLSearchParams(mockFetch.mock.calls[0][1].body as string)
+      expect(body.get("From")).toBe("whatsapp:+15005550006")
+    })
+
+    it("does not duplicate WhatsApp prefix when 'To' already contains it", async () => {
+      await sendWhatsApp("whatsapp:+6591000001", "hello")
+
+      const body = new URLSearchParams(mockFetch.mock.calls[0][1].body as string)
+      expect(body.get("To")).toBe("whatsapp:+6591000001")
     })
   })
 })
