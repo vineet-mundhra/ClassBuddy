@@ -130,7 +130,11 @@ export function ClassDetailPanel({ occurrence, onClose }: ClassDetailPanelProps)
   async function cancelOccurrence() {
     if (!confirm("Cancel this occurrence?")) return
     setCancelling(true)
-    await fetch(`/api/occurrences/${occurrence.id}`, { method: "DELETE" })
+    await fetch(`/api/occurrences/${occurrence.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ status: "cancelled" }),
+    })
     await qc.invalidateQueries({ queryKey: ["occurrences"] })
     setCancelling(false)
     onClose()
