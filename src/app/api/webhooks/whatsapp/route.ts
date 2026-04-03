@@ -1,6 +1,7 @@
 import { createHmac } from "crypto"
 import { NextResponse } from "next/server"
 import { handleBotMessage } from "@/lib/bot-service"
+import { logError } from "@/lib/logger"
 
 function verifyTwilioSignature(
   authToken: string,
@@ -45,8 +46,8 @@ export async function POST(request: Request): Promise<NextResponse> {
   // Returning non-2xx causes Twilio to retry, which would replay bot actions.
   try {
     await handleBotMessage(from, body)
-  } catch {
-    // Log in production observability; swallow here so Twilio doesn't retry.
+  } catch (err) {
+    logError("whatsapp_webhook", err, { step: "handleBotMessage" })
   }
 
   // Twilio requires a TwiML response even if empty

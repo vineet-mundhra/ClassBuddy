@@ -4,6 +4,7 @@ import { auth } from "@/auth"
 import { deleteClass, getClassById, updateClass } from "@/lib/class-repository"
 import { getTravelMinutes } from "@/lib/travel-time-service"
 import { scheduleRemindersForClass } from "@/lib/reminder-scheduler"
+import { logError } from "@/lib/logger"
 
 const uuidSchema = z.string().uuid()
 
@@ -35,9 +36,14 @@ export async function GET(_req: Request, { params }: RouteParams) {
   const { id } = await params
   if (!uuidSchema.safeParse(id).success) return NextResponse.json({ error: "Not found" }, { status: 404 })
 
-  const cls = await getClassById(id)
-  if (!cls) return NextResponse.json({ error: "Not found" }, { status: 404 })
-  return NextResponse.json(cls)
+  try {
+    const cls = await getClassById(id)
+    if (!cls) return NextResponse.json({ error: "Not found" }, { status: 404 })
+    return NextResponse.json(cls)
+  } catch (err) {
+    logError("class_get", err, { classId: id })
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+  }
 }
 
 export async function PATCH(request: Request, { params }: RouteParams) {
@@ -53,21 +59,26 @@ export async function PATCH(request: Request, { params }: RouteParams) {
     return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 })
   }
 
-  const cls = await updateClass(id, parsed.data)
+  try {
+    const cls = await updateClass(id, parsed.data)
 
-  const locationChanged = "classType" in parsed.data || "postalCode" in parsed.data
-  if (locationChanged && cls) {
-    const travel = await getTravelMinutes(cls.classType, cls.postalCode ?? null)
-    if (travel !== null) {
-      await updateClass(id, { travelTimeMinutes: travel.minutes })
-      cls.travelTimeMinutes = travel.minutes
+    const locationChanged = "classType" in parsed.data || "postalCode" in parsed.data
+    if (locationChanged && cls) {
+      const travel = await getTravelMinutes(cls.classType, cls.postalCode ?? null)
+      if (travel !== null) {
+        await updateClass(id, { travelTimeMinutes: travel.minutes })
+        cls.travelTimeMinutes = travel.minutes
+      }
     }
+
+    const updatedCls = await getClassById(id)
+    if (updatedCls) await scheduleRemindersForClass(updatedCls)
+
+    return NextResponse.json(cls)
+  } catch (err) {
+    logError("class_patch", err, { classId: id })
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   }
-
-  const updatedCls = await getClassById(id)
-  if (updatedCls) await scheduleRemindersForClass(updatedCls)
-
-  return NextResponse.json(cls)
 }
 
 export async function DELETE(_req: Request, { params }: RouteParams) {
@@ -77,6 +88,11 @@ export async function DELETE(_req: Request, { params }: RouteParams) {
   const { id } = await params
   if (!uuidSchema.safeParse(id).success) return NextResponse.json({ error: "Not found" }, { status: 404 })
 
-  await deleteClass(id)
-  return new NextResponse(null, { status: 204 })
+  try {
+    await deleteClass(id)
+    return new NextResponse(null, { status: 204 })
+  } catch (err) {
+    logError("class_delete", err, { classId: id })
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+  }
 }

@@ -1,6 +1,7 @@
 import { and, eq } from "drizzle-orm"
 import { db } from "@/db"
 import { travelTimeCache } from "@/db/schema"
+import { logError, logWarn } from "@/lib/logger"
 
 const FIXED_IN_CONDO_MINUTES = 10
 const GOOGLE_MAPS_URL = "https://maps.googleapis.com/maps/api/distancematrix/json"
@@ -34,7 +35,9 @@ export async function getTravelMinutes(
     const minutes = await fetchFromMaps(homePostal, destPostal, apiKey)
     await upsertCache(homePostal, destPostal, minutes)
     return { minutes, source: "maps" }
-  } catch {
+  } catch (err) {
+    logWarn("travel_time", "Maps API failed, returning null", { destPostal })
+    logError("travel_time", err)
     return null
   }
 }

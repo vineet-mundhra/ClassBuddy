@@ -3,6 +3,7 @@ import { db } from "@/db"
 import { conversationStates } from "@/db/schema"
 import type { ConversationState } from "@/db/schema"
 import { sendWhatsApp } from "@/lib/notification-service"
+import { logError } from "@/lib/logger"
 import {
   getAllClasses,
   getOccurrencesInRange,
@@ -391,7 +392,8 @@ async function handleRescheduleConfirm(text: string, data: AccumulatedData): Pro
       status: "rescheduled",
       ...(newStartTime ? { startTime: newStartTime } : {}),
     })
-  } catch {
+  } catch (err) {
+    logError("bot_reschedule", err, { occId, newDate })
     return { nextStep: "idle", reply: "Could not reschedule — that date may already have a session for this class." }
   }
 

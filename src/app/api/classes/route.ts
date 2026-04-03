@@ -4,6 +4,7 @@ import { auth } from "@/auth"
 import { createClass, getAllClasses, updateClass } from "@/lib/class-repository"
 import { getTravelMinutes } from "@/lib/travel-time-service"
 import { scheduleRemindersForClass } from "@/lib/reminder-scheduler"
+import { logError } from "@/lib/logger"
 
 const createClassSchema = z.object({
   subject: z.string().min(1),
@@ -28,8 +29,13 @@ export async function GET() {
   const session = await auth()
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
 
-  const result = await getAllClasses()
-  return NextResponse.json(result)
+  try {
+    const result = await getAllClasses()
+    return NextResponse.json(result)
+  } catch (err) {
+    logError("classes_get", err)
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+  }
 }
 
 export async function POST(request: Request) {
@@ -42,15 +48,20 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 })
   }
 
-  const cls = await createClass(parsed.data)
+  try {
+    const cls = await createClass(parsed.data)
 
-  const travel = await getTravelMinutes(parsed.data.classType, parsed.data.postalCode ?? null)
-  if (travel !== null) {
-    await updateClass(cls.id, { travelTimeMinutes: travel.minutes })
-    cls.travelTimeMinutes = travel.minutes
+    const travel = await getTravelMinutes(parsed.data.classType, parsed.data.postalCode ?? null)
+    if (travel !== null) {
+      await updateClass(cls.id, { travelTimeMinutes: travel.minutes })
+      cls.travelTimeMinutes = travel.minutes
+    }
+
+    await scheduleRemindersForClass(cls)
+
+    return NextResponse.json(cls, { status: 201 })
+  } catch (err) {
+    logError("classes_post", err)
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   }
-
-  await scheduleRemindersForClass(cls)
-
-  return NextResponse.json(cls, { status: 201 })
 }

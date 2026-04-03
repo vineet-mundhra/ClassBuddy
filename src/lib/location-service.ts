@@ -1,3 +1,5 @@
+import { logError, logWarn } from "@/lib/logger"
+
 const ONEMAP_SEARCH = "https://www.onemap.gov.sg/api/common/elastic/search"
 
 type OneMapResult = {
@@ -21,9 +23,14 @@ export async function lookupPostalCode(postal: string): Promise<PostalLookupResu
   let data: OneMapResponse
   try {
     const res = await fetch(url)
-    if (!res.ok) return null
+    if (!res.ok) {
+      logWarn("location_lookup", "OneMap returned non-OK status", { postalCode: postal, status: res.status })
+      return null
+    }
     data = (await res.json()) as OneMapResponse
-  } catch {
+  } catch (err) {
+    logWarn("location_lookup", "OneMap fetch failed", { postalCode: postal })
+    logError("location_lookup", err)
     return null
   }
 

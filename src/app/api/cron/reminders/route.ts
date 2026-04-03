@@ -5,6 +5,7 @@ import { db } from "@/db"
 import { scheduledReminders } from "@/db/schema"
 import { sendReminderNotification, sendWeeklySummary } from "@/lib/notification-service"
 import { getOccurrencesInRange } from "@/lib/class-repository"
+import { logError } from "@/lib/logger"
 
 export async function GET(request: Request) {
   const authHeader = request.headers.get("authorization")
@@ -72,6 +73,7 @@ export async function GET(request: Request) {
       sent++
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err)
+      logError("cron_reminder", err, { occurrenceId: reminder.occurrenceId, type: reminder.type })
       await db
         .update(scheduledReminders)
         .set({ status: "skipped", errorMessage: message })

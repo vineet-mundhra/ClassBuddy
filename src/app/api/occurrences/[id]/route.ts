@@ -6,6 +6,7 @@ import { cancelOccurrence, getOccurrenceById, updateOccurrence } from "@/lib/cla
 import { db } from "@/db"
 import { scheduledReminders } from "@/db/schema"
 import { sendWhatsApp } from "@/lib/notification-service"
+import { logError, logInfo } from "@/lib/logger"
 
 const uuidSchema = z.string().uuid()
 
@@ -56,21 +57,27 @@ export async function PATCH(request: Request, { params }: RouteParams) {
       )
   }
 
-  let notificationResults: { phone: string; ok: boolean; error?: string }[] | undefined
-
   if (isCancelled || isRescheduled) {
     const full = await getOccurrenceById(id)
     if (full) {
-      notificationResults = await sendOccurrenceChangeNotification(
+      const results = await sendOccurrenceChangeNotification(
         isCancelled ? "cancelled" : "rescheduled",
         full.class.subject,
         occ.occurrenceDate,
         occ.startTime ?? full.class.startTime,
       )
+      const failed = results.filter((r) => !r.ok)
+      const succeeded = results.filter((r) => r.ok)
+      if (succeeded.length > 0) {
+        logInfo("occurrence_notify", `Sent ${isCancelled ? "cancellation" : "reschedule"} notification`, { count: succeeded.length })
+      }
+      for (const f of failed) {
+        logError("occurrence_notify", new Error(f.error ?? "unknown"), { recipientIndex: results.indexOf(f) })
+      }
     }
   }
 
-  return NextResponse.json({ ...occ, _notifications: notificationResults })
+  return NextResponse.json(occ)
 }
 
 async function sendOccurrenceChangeNotification(
