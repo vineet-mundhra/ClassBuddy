@@ -1,0 +1,187 @@
+
+  Here's the full PRD:
+
+  ---
+  ClassBuddy — After-School Class Manager
+
+  Problem Statement
+
+  Managing a child's after-school class schedule is currently a manual, error-prone process. The schedule lives on a paper stuck to a refrigerator. Anyone who needs to act on it — preparing the right books, leaving on time, picking up — must physically go read the paper. When
+  classes get rescheduled or cancelled, the information has to be verbally communicated to the nanny/helper, which leads to missed updates, late arrivals, and forgotten materials. There is no single digital source of truth, no automated reminders, and no way to quickly
+  communicate schedule changes to everyone involved.
+
+  Solution
+
+  A WhatsApp-first class management system with a web admin backup. The parent sets up all class details once (subject, teacher, location, timings, materials, recurrence pattern). The system becomes the golden source of truth and automatically:
+
+  - Sends a preparation reminder 15 minutes before each class to all family members via individual WhatsApp messages, including what to bring
+  - Sends a "time to leave" reminder based on travel time calculated from Google Maps (skipped for online and in-condo classes)
+  - Sends a pickup reminder factoring in travel time so the nanny leaves home with enough time to arrive by class end
+  - Sends a weekly schedule summary every Sunday evening
+  - Notifies everyone when a class is cancelled or rescheduled
+
+  The parent (and spouse) can manage everything via a structured WhatsApp bot — add classes, edit details, cancel or reschedule individual occurrences. A web admin interface serves as a backup with a weekly calendar view, list view for bulk editing, and per-occurrence notes.
+
+  User Stories
+
+  1. As a parent, I want to add a new recurring class with all its details (subject, teacher, location, timings, materials, recurrence pattern), so that the system has a complete record to work from
+  2. As a parent, I want to define a class's recurrence pattern (daily, specific days of the week, once a week), so that occurrences are automatically generated without manual entry each time
+  3. As a parent, I want to edit a class's permanent details (e.g., change the time every Tuesday from 4pm to 5pm going forward), so that the schedule stays accurate after permanent changes
+  4. As a parent, I want to reschedule a single occurrence of a class without affecting the rest of the recurring schedule, so that one-off changes don't break the regular pattern
+  5. As a parent, I want to cancel a single occurrence of a class, so that no reminders fire for that day and everyone is notified
+  6. As a parent, I want to delete a class entirely when my daughter stops attending it, so that it no longer generates occurrences or reminders
+  7. As a parent, I want to store per-class details including: subject name, teacher name, teacher contact number, class center name, class center contact number, address, postal code, class type (online/in-condo/outside), recurrence pattern, start time, end time, duration,
+  materials to bring (books, uniform, equipment), fee amount, fee due date, and general notes, so that all information is in one place
+  8. As a parent, I want the system to automatically look up travel time from home to the class location using Google Maps Distance Matrix API (based on postal codes), so that reminders are timed accurately
+  9. As a parent, I want travel time for in-condo classes to be fixed at 10 minutes, so that I don't need Google Maps for short walks within the compound
+  10. As a parent, I want travel time for online classes to be zero with no "time to leave" reminder, so that irrelevant reminders don't fire
+  11. As a parent, I want the system to cache the last successful travel time per route, so that if Google Maps is temporarily unavailable, the previous trip time is used as a safe fallback
+  12. As a parent, I want to receive a preparation reminder via WhatsApp 15 minutes before each class, including class name, time, location, and everything my daughter needs to bring, so that we have enough time to prepare
+  13. As a parent, I want to receive a "time to leave" reminder calculated from the Google Maps travel time, so that the nanny leaves home at the right time to arrive punctually
+  14. As a parent, I want to receive a pickup reminder that fires (10 minutes + travel time) before the class ends for outside-condo classes, and 10 minutes before class ends for in-condo classes, so that the nanny arrives at pickup on time
+  15. As a parent, I want all reminders to be sent as individual WhatsApp messages to me, my spouse, and the nanny, so that everyone is notified regardless of group chat noise
+  16. As a parent, I want a weekly schedule summary sent every Sunday evening listing all classes for the coming week with times, locations, and materials, so that the nanny can plan the week ahead
+  17. As a parent, I want to be notified immediately via WhatsApp when a class is cancelled or rescheduled, so that the nanny doesn't make an unnecessary trip
+  18. As a parent, I want to manage classes through a WhatsApp bot using structured commands (the bot asks one question at a time), so that data entry is guided and consistent
+  19. As a parent, I want the WhatsApp bot to authenticate me by my phone number, so that only I and my spouse can issue commands
+  20. As a parent, I want my spouse to also have full command access to the WhatsApp bot, so that either of us can manage the schedule
+  21. As a parent, I want the nanny to receive reminders but have no ability to add, edit, or delete class data, so that the schedule can't be accidentally modified
+  22. As a parent, I want a web admin interface as a backup where I can manage all class data with full CRUD access, so that I'm not dependent on WhatsApp for complex edits
+  23. As a parent, I want to log into the web admin via Google Sign-In, so that I don't need to manage a separate password
+  24. As a parent, I want the web admin to show a weekly calendar view (color-coded by subject) as the primary view, so that I can see the whole week at a glance
+  25. As a parent, I want the web admin to have a list/table view as a secondary tab, so that I can do bulk edits efficiently
+  26. As a parent, I want to click on any class in the calendar to see a slide-out detail panel with all stored information, so that I can quickly check details
+  27. As a parent, I want to add notes to specific class occurrences (e.g., "teacher mentioned exam next week"), so that contextual information is captured alongside the schedule
+  28. As a parent, I want the system to resolve Singapore postal codes to full addresses using the OneMap API, so that address entry is fast and accurate
+  29. As a parent, I want that if a class is added less than 15 minutes before its start time, the prep reminder is skipped but the class is still added to the schedule for its next occurrence, so that I'm not spammed for a class I already know about
+  30. As a parent, I want all times to be in Singapore timezone (GMT+8), so that reminders fire at the correct local time
+
+  Implementation Decisions
+
+  Tech Stack
+
+  - Frontend: React 19 (TypeScript, strict mode) with Tailwind CSS v4, hosted on Vercel
+  - Backend: Next.js API routes (serverless functions on Vercel)
+  - Database: Supabase (PostgreSQL) — always-on free tier, no cold start concerns for data access
+  - Cron: Vercel Cron Jobs — polls every minute for due reminders, no sleep issues on serverless
+  - WhatsApp: Meta Cloud API (official) or Twilio WhatsApp API — sends individual messages, no group support needed
+  - Maps: Google Maps Distance Matrix API — for travel time between postal codes
+  - Address Lookup: OneMap API (Singapore Land Authority) — free, official, most accurate for SG postcodes
+  - Auth: Google OAuth via NextAuth.js / Auth.js for web admin; phone number whitelist for WhatsApp bot
+
+  Modules
+
+  ClassRepository (Deep Module)
+  - Stores class definitions (all fields from user story #7) and generated occurrences
+  - Interface: createClass(), updateClass(), deleteClass(), getClassesForDateRange(), getOccurrence(), overrideOccurrence(), cancelOccurrence()
+  - Occurrences are generated ahead (rolling 4-week window) and stored in the database
+  - Single-occurrence override creates an override record linked to the occurrence; the original recurrence rule is untouched
+
+  RecurrenceEngine (Deep Module)
+  - Accepts a recurrence rule (daily, specific weekdays, weekly) + a date range → returns a list of dated occurrences
+  - Handles: permanent schedule edits (updates the rule, regenerates future occurrences), single-occurrence overrides (creates override, leaves rule untouched), cancellations (marks occurrence as cancelled)
+  - All date/time math in SGT (Asia/Singapore timezone)
+
+  TravelTimeService (Deep Module)
+  - Interface: getTravelMinutes(originPostal: string, destPostal: string): number
+  - For class type "online": returns 0
+  - For class type "in-condo": returns 10 (fixed)
+  - For class type "outside": calls Google Maps Distance Matrix API with origins=postal and destinations=postal, mode=driving
+  - Caches every successful result per (origin, destination) pair in the database
+  - On API failure: returns the most recent cached value for the same route
+  - If no cached value exists and API fails: returns a configurable default (e.g., 30 minutes) and flags the admin
+
+  ReminderScheduler (Deep Module)
+  - Interface: computeReminders(occurrence): Reminder[]
+  - Computes three reminder times per occurrence:
+    - Prep reminder: classStartTime - 15 minutes (skipped if occurrence is less than 15 min away when created)
+    - Leave reminder: classStartTime - travelTimeMinutes (skipped for online classes)
+    - Pickup reminder: classEndTime - 10 minutes - travelTimeMinutes (travel time only for outside-condo)
+  - Stores reminders in a scheduled_reminders table with status (pending/sent/skipped)
+  - Vercel cron runs every minute, queries for pending reminders where fire_at <= now(), fires them via NotificationService, marks as sent
+  - Weekly summary cron fires every Sunday at 6pm SGT
+
+  NotificationService (Deep Module)
+  - Interface: sendMessage(recipientPhone: string, templateType: string, data: object)
+  - Template types: prep_reminder, leave_reminder, pickup_reminder, cancellation, reschedule, weekly_summary
+  - Prep reminder template includes: class name, time, location, full list of materials to bring
+  - Uses Meta Cloud API (or Twilio) to send individual WhatsApp messages
+  - Recipients are configured per-system: admin phone, spouse phone, nanny phone
+
+  WhatsAppBot (Shallow Module)
+  - Receives incoming messages via webhook
+  - Authenticates sender by phone number against a whitelist (admin + spouse)
+  - Nanny's number receives messages only — bot ignores commands from non-whitelisted numbers
+  - Structured conversation flow: bot sends a menu, user picks an option, bot asks fields one at a time
+  - Commands: Add Class, Edit Class, Cancel Occurrence, Reschedule Occurrence, View Today's Schedule, View This Week's Schedule
+  - Conversation state stored in-memory (or Redis/Supabase) with a timeout
+
+  LocationService (Shallow Module)
+  - Interface: resolvePostalCode(postalCode: string): { address: string, lat: number, lng: number }
+  - Calls OneMap API (/commonapi/search?searchVal={postalCode}&returnGeom=Y&getAddrDetails=Y)
+  - Used during class creation to auto-fill address from postal code
+  - Used by TravelTimeService to get lat/lng for Google Maps if needed
+
+  WebAdminApp (Shallow Module)
+  - React 19 + Tailwind CSS v4 on Vercel
+  - Google OAuth — only whitelisted email(s) can access (admin)
+  - Views: Weekly calendar (primary, color-coded by subject), List/table (secondary tab for bulk editing)
+  - Click any class → slide-out detail panel with all fields + edit/delete
+  - Per-occurrence notes section
+  - Class creation form with postal code → auto-address lookup
+
+  Class Types
+
+  - Online: travel time = 0, "time to leave" reminder skipped, pickup reminder = 10 min before end
+  - In-condo: travel time = 10 min (fixed), all reminders fire
+  - Outside: travel time from Google Maps, all reminders fire, pickup reminder adds travel time
+
+  Data Flow for Reminders
+
+  1. Class created → RecurrenceEngine generates occurrences for next 4 weeks
+  2. For each occurrence → ReminderScheduler computes reminder times → stores in scheduled_reminders
+  3. Vercel cron (every minute) → queries due reminders → NotificationService sends WhatsApp messages
+  4. On class edit/cancel → ReminderScheduler recalculates or removes affected reminders
+
+  Testing Decisions
+
+  What makes a good test: Tests should verify external behavior through the module's public interface, not internal implementation details. Given an input, assert the expected output. Mock only external service boundaries (Google Maps API, WhatsApp API, OneMap API), never
+  internal modules.
+
+  Modules to test:
+  - RecurrenceEngine: Given a recurrence rule + date range, assert correct occurrences are generated. Test daily, specific-day, weekly patterns. Test single-occurrence override doesn't affect other occurrences. Test permanent edit regenerates future occurrences correctly. Test
+  cancellation.
+  - ReminderScheduler: Given an occurrence with a known start/end time and travel time, assert correct reminder fire times. Test all three reminder types. Test skip logic (online classes skip "leave", recently-added classes skip prep).
+  - TravelTimeService: Test returns 0 for online, 10 for in-condo. Test returns Maps result for outside. Test fallback to cached value when Maps fails. Test returns default and flags admin when no cache exists.
+  - NotificationService: Test message formatting for each template type — assert the rendered message includes class name, time, location, materials. Mock the WhatsApp API at the HTTP boundary.
+
+  Prior art: Since this is a greenfield project, tests should follow Vitest conventions with the standard arrange-act-assert pattern.
+
+  Out of Scope
+
+  - Group messaging: WhatsApp Business API does not support group chats. All messages are sent individually.
+  - Multi-child support: This PRD covers one child's schedule. Multi-child can be added later by associating classes with a child entity.
+  - Payment tracking: Fee amounts are stored for reference but there is no payment integration, invoice generation, or payment reminders.
+  - Teacher/class center portal: Teachers cannot access or interact with the system.
+  - Push notifications / SMS fallback: WhatsApp is the only notification channel.
+  - Offline mode for web interface: The web admin requires an internet connection.
+  - Mobile app: No native mobile app — the web interface is mobile-responsive, and WhatsApp serves as the primary mobile interface.
+  - Automated conflict detection: The system does not warn if two classes overlap in time. This can be added later.
+
+  Further Notes
+
+  - Singapore-specific design: The use of OneMap API and postal code-based addressing is tailored to Singapore. If this product is later expanded to other countries, the LocationService module would need a pluggable strategy.
+  - WhatsApp Business Account: You will need to register a WhatsApp Business Account with Meta and get a dedicated phone number for the bot. This is a separate number from your personal WhatsApp — the bot cannot share your personal number. Meta provides a free tier of 1,000
+  conversations per month which should be more than sufficient.
+  - Google Maps API cost: The Distance Matrix API offers $200/month of free credits (~40,000 requests). Given the small number of classes, cost will be zero.
+  - Timezone handling: All stored times should be in UTC internally, displayed and computed in Asia/Singapore (GMT+8). The Vercel cron and ReminderScheduler must operate in SGT.
+  - Vercel Cron limitation: Free tier supports 2 cron jobs. One cron running every minute handles all reminders. The Sunday evening weekly summary can be computed within the same cron by checking day === Sunday && hour === 18.
+  - Future enhancements to consider: Multi-child support, class conflict detection, expense tracking per class, attendance log, photo/document attachments per class (e.g., worksheets).
+
+  ---
+  ★ Insight ─────────────────────────────────────
+  Occurrence generation pattern: Rather than computing occurrences on-the-fly from recurrence rules every time a reminder check runs, we pre-generate and store them in the DB (rolling 4-week window). This is a deliberate tradeoff — it uses a bit more storage but makes
+  override/cancel operations simple (just mutate the stored row) and makes the cron query trivial (SELECT * FROM reminders WHERE fire_at <= now() AND status = 'pending'). This is the same pattern Google Calendar uses internally.
+
+  Postal code as location key in Singapore: Singapore postal codes are extremely granular — each building has its own unique 6-digit postal code. This makes postal code the ideal identifier for travel time lookups, far better than street addresses which can be ambiguous.
+  ─────────────────────────────────────────────────

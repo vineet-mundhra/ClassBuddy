@@ -1,0 +1,113 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-jakarta);
+
+  /* Semantic design tokens */
+  --color-cb-base: var(--cb-base);
+  --color-cb-surface: var(--cb-surface);
+  --color-cb-card: var(--cb-card);
+  --color-cb-elevated: var(--cb-elevated);
+  --color-cb-border: var(--cb-border);
+  --color-cb-border-strong: var(--cb-border-strong);
+  --color-cb-text: var(--cb-text);
+  --color-cb-secondary: var(--cb-secondary);
+  --color-cb-muted: var(--cb-muted);
+  --color-cb-accent: var(--cb-accent);
+  --color-cb-accent-light: var(--cb-accent-light);
+  --color-cb-navy: var(--cb-navy);
+  --color-cb-navy-border: var(--cb-navy-border);
+  --color-cb-amber: #f59e0b;
+  --color-cb-red: #ef4444;
+  --color-cb-green: #22c55e;
+}
+
+:root {
+  --cb-base: #ffffff;
+  --cb-surface: #faf8f5;
+  --cb-card: #ffffff;
+  --cb-elevated: #f5f3ee;
+  --cb-border: #e2ddd6;
+  --cb-border-strong: #c4bdb3;
+  --cb-text: #0e1b3d;
+  --cb-secondary: #4a5c85;
+  --cb-muted: #7a8aaa;
+  --cb-accent: #f97316;
+  --cb-accent-light: #fb923c;
+  --cb-navy: #0a1628;
+  --cb-navy-border: #1a2f55;
+  --background: var(--cb-base);
+  --foreground: var(--cb-text);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --cb-base: #ffffff;
+    --cb-surface: #faf8f5;
+    --cb-card: #ffffff;
+    --cb-elevated: #f5f3ee;
+    --cb-border: #e2ddd6;
+    --cb-border-strong: #c4bdb3;
+    --cb-text: #0e1b3d;
+    --cb-secondary: #4a5c85;
+    --cb-muted: #7a8aaa;
+    --cb-accent: #f97316;
+    --cb-accent-light: #fb923c;
+    --cb-navy: #0a1628;
+    --cb-navy-border: #1a2f55;
+  }
+}
+
+html {
+  color-scheme: light;
+}
+
+body {
+  background-color: var(--cb-base);
+  color: var(--cb-text);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--cb-border);
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--cb-border-strong);
+}
+
+@keyframes cb-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes cb-drawer-in {
+  from {
+    transform: translateX(36px);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+.cb-backdrop-enter {
+  animation: cb-fade-in 180ms ease-out;
+}
+
+.cb-drawer-enter {
+  animation: cb-drawer-in 300ms cubic-bezier(0.22, 0.8, 0.2, 1);
+}
