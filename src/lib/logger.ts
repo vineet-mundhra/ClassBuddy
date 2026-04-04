@@ -8,6 +8,8 @@
  * account SIDs, and auth tokens never appear in log output.
  */
 
+import * as Sentry from "@sentry/nextjs"
+
 const SENSITIVE_KEY_PATTERN = /phone|sid|token|key|secret|password|auth|credential/i
 const E164_PHONE_PATTERN = /\+\d{7,15}/g
 
@@ -42,6 +44,12 @@ export function logError(
     const msg = extractMessage(error)
     const safe = meta ? sanitize(meta) : {}
     console.error(`[ERROR] ${operation} | ${msg}`, Object.keys(safe).length > 0 ? safe : "")
+    if (process.env.SENTRY_DSN) {
+      Sentry.captureException(error, {
+        tags: { operation },
+        extra: safe,
+      })
+    }
   } catch {
     // Logger must never throw
   }

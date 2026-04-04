@@ -1,5 +1,5 @@
 {
   "crons": [
-    { "path": "/api/cron/reminders", "schedule": "* * * * *" }
+    { "path": "/api/cron/reminders", "schedule": "*/5 * * * *" }
   ]
 }
